@@ -13,7 +13,6 @@ This implementation demonstrates:
 import asyncio
 import ssl
 import time
-from typing import Dict, List, Optional, Tuple, Union
 from collections import defaultdict
 from urllib.parse import urlparse
 from abc import ABC, abstractmethod
@@ -34,7 +33,7 @@ import h11
 class Response:
     """HTTP response object."""
     
-    def __init__(self, status: int, headers: Dict[bytes, bytes], data: bytes):
+    def __init__(self, status: int, headers: dict[bytes, bytes], data: bytes):
         self.status = status
         self.headers = headers
         self.data = data
@@ -62,8 +61,8 @@ class BaseConnection(ABC):
         pass
     
     @abstractmethod
-    async def request(self, method: str, path: str, headers: Optional[Dict[str, str]] = None,
-                     body: Optional[bytes] = None, timeout: float = 30.0) -> Response:
+    async def request(self, method: str, path: str, headers: dict[str, str] | None = None,
+                     body: bytes | None = None, timeout: float = 30.0) -> Response:
         """Send a request and receive response."""
         pass
     
@@ -86,7 +85,7 @@ class BaseConnection(ABC):
 class HTTP11Connection(BaseConnection):
     """Async HTTP/1.1 connection using h11."""
     
-    def __init__(self, host: str, port: int, ssl_context: Optional[ssl.SSLContext] = None,
+    def __init__(self, host: str, port: int, ssl_context: ssl.SSLContext | None = None,
                  use_ssl: bool = True):
         """
         Initialize HTTP/1.1 connection.
@@ -102,13 +101,13 @@ class HTTP11Connection(BaseConnection):
         self.use_ssl = use_ssl
         self.ssl_context = ssl_context or (self._create_ssl_context() if use_ssl else None)
         
-        self.reader: Optional[asyncio.StreamReader] = None
-        self.writer: Optional[asyncio.StreamWriter] = None
+        self.reader: asyncio.StreamReader | None = None
+        self.writer: asyncio.StreamWriter | None = None
         self.connected = False
         self.lock = asyncio.Lock()
         
         # h11 connection state machine
-        self._h11_conn: Optional[h11.Connection] = None
+        self._h11_conn: h11.Connection | None = None
         
         self.last_used = time.time()
         self.request_count = 0
@@ -142,8 +141,8 @@ class HTTP11Connection(BaseConnection):
             self.connected = True
             print(f"[Connection] Established HTTP/1.1 connection to {self.host}:{self.port}")
     
-    async def request(self, method: str, path: str, headers: Optional[Dict[str, str]] = None,
-                     body: Optional[bytes] = None, timeout: float = 30.0) -> Response:
+    async def request(self, method: str, path: str, headers: dict[str, str] | None = None,
+                     body: bytes | None = None, timeout: float = 30.0) -> Response:
         """
         Send HTTP/1.1 request and receive response.
         
@@ -279,7 +278,7 @@ class HTTP11Connection(BaseConnection):
 class HTTP2Connection(BaseConnection):
     """Represents a single async HTTP/2 connection with SSL/TLS support."""
 
-    def __init__(self, host: str, port: int, ssl_context: Optional[ssl.SSLContext] = None):
+    def __init__(self, host: str, port: int, ssl_context: ssl.SSLContext | None = None):
         """
         Initialize HTTP/2 connection.
 
@@ -297,19 +296,19 @@ class HTTP2Connection(BaseConnection):
         self.h2_conn = H2Connection(config=config)
 
         # Async streams
-        self.reader: Optional[asyncio.StreamReader] = None
-        self.writer: Optional[asyncio.StreamWriter] = None
+        self.reader: asyncio.StreamReader | None = None
+        self.writer: asyncio.StreamWriter | None = None
         self.connected = False
         self.lock = asyncio.Lock()
         self._read_lock = asyncio.Lock()
 
         # Stream management with completion events
-        self.streams: Dict[int, dict] = {}
-        self._stream_events: Dict[int, asyncio.Event] = {}
+        self.streams: dict[int, dict] = {}
+        self._stream_events: dict[int, asyncio.Event] = {}
         self.next_stream_id = 1
 
         # Background reader task
-        self._reader_task: Optional[asyncio.Task] = None
+        self._reader_task: asyncio.Task | None = None
 
         # Connection pool tracking
         self.last_used = time.time()
@@ -360,8 +359,8 @@ class HTTP2Connection(BaseConnection):
             self.connected = True
             print(f"[Connection] Established HTTP/2 connection to {self.host}:{self.port}")
 
-    async def send_request(self, method: str, path: str, headers: Optional[Dict[str, str]] = None,
-                           body: Optional[bytes] = None) -> int:
+    async def send_request(self, method: str, path: str, headers: dict[str, str] | None = None,
+                           body: bytes | None = None) -> int:
         """
         Send an HTTP/2 request.
 
@@ -528,8 +527,8 @@ class HTTP2Connection(BaseConnection):
 
         return self.streams[stream_id]
 
-    async def request(self, method: str, path: str, headers: Optional[Dict[str, str]] = None,
-                     body: Optional[bytes] = None, timeout: float = 30.0) -> Response:
+    async def request(self, method: str, path: str, headers: dict[str, str] | None = None,
+                     body: bytes | None = None, timeout: float = 30.0) -> Response:
         """
         Send HTTP/2 request and receive response (BaseConnection interface).
         
@@ -595,10 +594,10 @@ class ConnectionPool:
         self.max_connections = max_connections
         self.max_per_host = max_per_host
 
-        self.pools: Dict[Tuple[str, int], List[BaseConnection]] = defaultdict(list)
-        self.protocol_cache: Dict[Tuple[str, int], str] = {}  # Cache detected protocol
+        self.pools: dict[tuple[str, int], list[BaseConnection]] = defaultdict(list)
+        self.protocol_cache: dict[tuple[str, int], str] = {}  # Cache detected protocol
         self.lock = asyncio.Lock()
-        self._cleanup_task: Optional[asyncio.Task] = None
+        self._cleanup_task: asyncio.Task | None = None
 
     async def start(self):
         """Start the connection pool cleanup task."""
@@ -746,8 +745,8 @@ class HTTP2Client:
         """
         self.pool = ConnectionPool(pool_size, connections_per_host)
 
-    async def request(self, url: str, method: str = 'GET', headers: Optional[Dict[str, str]] = None,
-                      body: Optional[bytes] = None, timeout: float = 30.0) -> Response:
+    async def request(self, url: str, method: str = 'GET', headers: dict[str, str] | None = None,
+                      body: bytes | None = None, timeout: float = 30.0) -> Response:
         """
         Make an HTTP/2 request.
 
@@ -780,11 +779,11 @@ class HTTP2Client:
             await conn.close()
             raise e
 
-    async def get(self, url: str, headers: Optional[Dict[str, str]] = None) -> Response:
+    async def get(self, url: str, headers: dict[str, str] | None = None) -> Response:
         """Perform GET request."""
         return await self.request(url, 'GET', headers=headers)
 
-    async def post(self, url: str, data: bytes, headers: Optional[Dict[str, str]] = None) -> Response:
+    async def post(self, url: str, data: bytes, headers: dict[str, str] | None = None) -> Response:
         """Perform POST request."""
         return await self.request(url, 'POST', headers=headers, body=data)
 
@@ -815,7 +814,7 @@ class ClientSession:
     """
 
     def __init__(self, pool_size: int = 10, connections_per_host: int = 2,
-                 default_headers: Optional[Dict[str, str]] = None,
+                 default_headers: dict[str, str] | None = None,
                  timeout: float = 30.0):
         """
         Initialize ClientSession.
@@ -831,7 +830,7 @@ class ClientSession:
         self.default_timeout = timeout
         self._closed = False
 
-    def _parse_url(self, url: str) -> Tuple[str, str, int, str, bool]:
+    def _parse_url(self, url: str) -> tuple[str, str, int, str, bool]:
         """
         Parse URL into components.
         
@@ -855,7 +854,7 @@ class ClientSession:
         
         return scheme, host, port, path, use_ssl
 
-    def _merge_headers(self, headers: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    def _merge_headers(self, headers: dict[str, str] | None = None) -> dict[str, str]:
         """Merge default headers with request-specific headers."""
         merged = dict(self.default_headers)
         if headers:
@@ -863,10 +862,10 @@ class ClientSession:
         return merged
 
     async def request(self, method: str, url: str, 
-                      headers: Optional[Dict[str, str]] = None,
-                      data: Optional[Union[bytes, str]] = None,
-                      json_data: Optional[dict] = None,
-                      timeout: Optional[float] = None) -> Response:
+                      headers: dict[str, str] | None = None,
+                      data: bytes | str | None = None,
+                      json_data: dict | None = None,
+                      timeout: float | None = None) -> Response:
         """
         Make an HTTP request with automatic protocol selection.
 
@@ -890,7 +889,7 @@ class ClientSession:
         request_headers = self._merge_headers(headers)
         
         # Handle body
-        body: Optional[bytes] = None
+        body: bytes | None = None
         if json_data is not None:
             import json
             body = json.dumps(json_data).encode('utf-8')
@@ -913,8 +912,8 @@ class ClientSession:
             await conn.close()
             raise e
 
-    async def get(self, url: str, headers: Optional[Dict[str, str]] = None,
-                  timeout: Optional[float] = None) -> Response:
+    async def get(self, url: str, headers: dict[str, str] | None = None,
+                  timeout: float | None = None) -> Response:
         """
         Perform HTTP GET request.
         
@@ -928,10 +927,10 @@ class ClientSession:
         """
         return await self.request('GET', url, headers=headers, timeout=timeout)
 
-    async def post(self, url: str, data: Optional[Union[bytes, str]] = None,
-                   json_data: Optional[dict] = None,
-                   headers: Optional[Dict[str, str]] = None,
-                   timeout: Optional[float] = None) -> Response:
+    async def post(self, url: str, data: bytes | str | None = None,
+                   json_data: dict | None = None,
+                   headers: dict[str, str] | None = None,
+                   timeout: float | None = None) -> Response:
         """
         Perform HTTP POST request.
         
@@ -948,10 +947,10 @@ class ClientSession:
         return await self.request('POST', url, headers=headers, data=data,
                                    json_data=json_data, timeout=timeout)
 
-    async def put(self, url: str, data: Optional[Union[bytes, str]] = None,
-                  json_data: Optional[dict] = None,
-                  headers: Optional[Dict[str, str]] = None,
-                  timeout: Optional[float] = None) -> Response:
+    async def put(self, url: str, data: bytes | str | None = None,
+                  json_data: dict | None = None,
+                  headers: dict[str, str] | None = None,
+                  timeout: float | None = None) -> Response:
         """
         Perform HTTP PUT request.
         
@@ -968,10 +967,10 @@ class ClientSession:
         return await self.request('PUT', url, headers=headers, data=data,
                                    json_data=json_data, timeout=timeout)
 
-    async def patch(self, url: str, data: Optional[Union[bytes, str]] = None,
-                    json_data: Optional[dict] = None,
-                    headers: Optional[Dict[str, str]] = None,
-                    timeout: Optional[float] = None) -> Response:
+    async def patch(self, url: str, data: bytes | str | None = None,
+                    json_data: dict | None = None,
+                    headers: dict[str, str] | None = None,
+                    timeout: float | None = None) -> Response:
         """
         Perform HTTP PATCH request.
         
@@ -988,8 +987,8 @@ class ClientSession:
         return await self.request('PATCH', url, headers=headers, data=data,
                                    json_data=json_data, timeout=timeout)
 
-    async def delete(self, url: str, headers: Optional[Dict[str, str]] = None,
-                     timeout: Optional[float] = None) -> Response:
+    async def delete(self, url: str, headers: dict[str, str] | None = None,
+                     timeout: float | None = None) -> Response:
         """
         Perform HTTP DELETE request.
         
@@ -1003,8 +1002,8 @@ class ClientSession:
         """
         return await self.request('DELETE', url, headers=headers, timeout=timeout)
 
-    async def head(self, url: str, headers: Optional[Dict[str, str]] = None,
-                   timeout: Optional[float] = None) -> Response:
+    async def head(self, url: str, headers: dict[str, str] | None = None,
+                   timeout: float | None = None) -> Response:
         """
         Perform HTTP HEAD request.
         
@@ -1018,8 +1017,8 @@ class ClientSession:
         """
         return await self.request('HEAD', url, headers=headers, timeout=timeout)
 
-    async def options(self, url: str, headers: Optional[Dict[str, str]] = None,
-                      timeout: Optional[float] = None) -> Response:
+    async def options(self, url: str, headers: dict[str, str] | None = None,
+                      timeout: float | None = None) -> Response:
         """
         Perform HTTP OPTIONS request.
         
